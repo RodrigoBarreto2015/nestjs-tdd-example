@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "strict": false,
+    "noImplicitAny": false,
+    "paths": {
+      "@vehicle/*": ["src/vehicle/*"],
+      "@src/*": ["src/*"]
+    }
+  },
+  "include": ["src/**/*.spec.ts", "src/**/*.ts"]
+}
