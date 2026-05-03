@@ -1,98 +1,252 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# rmotos
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API backend para gestão de uma locadora de motos, construída com **NestJS**, **Prisma** e **PostgreSQL** (TimescaleDB), seguindo os princípios de **Domain-Driven Design (DDD)**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## Sumário
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- [Visão Geral](#visão-geral)
+- [Tecnologias](#tecnologias)
+- [Arquitetura](#arquitetura)
+- [Estrutura do Projeto](#estrutura-do-projeto)
+- [Banco de Dados](#banco-de-dados)
+- [Pré-requisitos](#pré-requisitos)
+- [Instalação e Execução](#instalação-e-execução)
+- [Variáveis de Ambiente](#variáveis-de-ambiente)
+- [Scripts Disponíveis](#scripts-disponíveis)
+- [Endpoints](#endpoints)
+- [Testes](#testes)
 
-## Project setup
+---
 
-```bash
-$ npm install
+## Visão Geral
+
+O **rmotos** é uma API REST que centraliza a operação de uma locadora de motocicletas. O sistema cobre:
+
+- Cadastro e gestão de **veículos** com validações de domínio (placa, RENAVAM, chassi)
+- Gestão de **clientes** e seus endereços
+- **Contratos** de locação com parcelas e pagamentos
+- **Rastreamento** em tempo real via dispositivos GPS (tracker)
+- **Geofences** e alertas de eventos de rastreio
+- Controle de acesso com **roles e permissões**
+- **Auditoria** de ações e comandos
+
+---
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Framework | NestJS 11 |
+| Linguagem | TypeScript 5 |
+| ORM | Prisma 7 |
+| Banco de dados | PostgreSQL 16 (TimescaleDB) |
+| Autenticação | JWT + Passport |
+| Validação | class-validator / class-transformer |
+| Testes | Jest + Supertest |
+| Container | Docker / Docker Compose |
+
+---
+
+## Arquitetura
+
+O projeto segue **Domain-Driven Design (DDD)** com separação clara em camadas:
+
+```
+Interface (HTTP) → Application (Use Cases) → Domain (Entidades, VOs, Regras) → Infra (Prisma, DB)
 ```
 
-## Compile and run the project
+Cada módulo de negócio (ex: `vehicle`) é organizado nas seguintes camadas:
 
-```bash
-# development
-$ npm run start
+- **`domain/`** — entidades, value objects, enums, exceções de domínio. Sem dependência de frameworks.
+- **`application/`** — use cases e interfaces de repositório (ports).
+- **`infra/`** — implementações concretas dos repositórios usando Prisma (adapters).
+- **`interface/`** — controllers HTTP e DTOs.
 
-# watch mode
-$ npm run start:dev
+O módulo `shared/` contém infraestrutura transversal: guard de domínio, exceção base, e filtros globais de exceção.
 
-# production mode
-$ npm run start:prod
+---
+
+## Estrutura do Projeto
+
+```
+src/
+├── shared/
+│   ├── domain/
+│   │   ├── exceptions/        # DomainException (base)
+│   │   └── guards/            # Guard (validações genéricas)
+│   ├── filters/               # Filtros globais de exceção HTTP
+│   └── infra/
+│       └── prisma/            # PrismaModule e PrismaService
+│
+├── vehicle/
+│   ├── domain/
+│   │   ├── entity/            # Vehicle (entidade de domínio)
+│   │   ├── enums/             # VehicleStatus
+│   │   ├── exceptions/        # Exceções de domínio do veículo
+│   │   └── value-objects/     # Plate, Renavam, Chassi, Slug
+│   ├── application/
+│   │   ├── repositories/      # IVehicleRepository (interface/port)
+│   │   └── use-cases/
+│   │       └── create/        # CreateVehicleUseCase
+│   ├── infra/
+│   │   └── repositories/      # PrismaVehicleRepository (adapter)
+│   ├── interface/
+│   │   └── dto/               # CreateVehicleDto, VehicleController
+│   └── vehicle.module.ts
+│
+├── app.module.ts
+└── main.ts
+
+prisma/
+├── schema.prisma              # Schema completo do banco
+└── migrations/                # Histórico de migrações
+
+test/
+└── app.e2e-spec.ts
 ```
 
-## Run tests
+---
+
+## Banco de Dados
+
+O schema é organizado em **5 schemas PostgreSQL**:
+
+| Schema | Responsabilidade |
+|---|---|
+| `auth` | Usuários, roles, permissões |
+| `core` | Clientes, endereços, veículos, dispositivos de rastreio |
+| `rental` | Contratos, parcelas, pagamentos, documentos de encerramento |
+| `tracking` | Posições, eventos, geofences, comandos de rastreador |
+| `audit` | Logs de auditoria de ações e autenticação |
+
+O banco utiliza **TimescaleDB** para otimizar o armazenamento e consulta de séries temporais como posições GPS e eventos de rastreio.
+
+---
+
+## Pré-requisitos
+
+- [Node.js](https://nodejs.org/) >= 20
+- [Docker](https://www.docker.com/) e Docker Compose
+- npm
+
+---
+
+## Instalação e Execução
+
+### 1. Clone o repositório
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+git clone <url-do-repositorio>
+cd rmotos
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 2. Instale as dependências
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm install
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### 3. Configure as variáveis de ambiente
 
-## Resources
+```bash
+cp .env.example .env
+# Edite o .env com suas configurações
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+### 4. Suba o banco de dados
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```bash
+docker-compose up -d
+```
 
-## Support
+### 5. Execute as migrações
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+npx prisma migrate deploy
+```
 
-## Stay in touch
+### 6. Inicie a aplicação
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```bash
+# Desenvolvimento (hot reload)
+npm run dev
 
-## License
+# Produção
+npm run build
+npm run start:prod
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+A API estará disponível em `http://localhost:3000`.
+
+---
+
+## Variáveis de Ambiente
+
+| Variável | Descrição | Exemplo |
+|---|---|---|
+| `DATABASE_URL` | Connection string do PostgreSQL | `postgresql://postgres:password@localhost:5432/rmotos_db` |
+| `JWT_SECRET` | Chave secreta para assinar tokens JWT | `sua-chave-secreta` |
+| `PORT` | Porta da aplicação (opcional) | `3000` |
+
+---
+
+## Scripts Disponíveis
+
+| Comando | Descrição |
+|---|---|
+| `npm run dev` | Inicia em modo desenvolvimento com hot reload |
+| `npm run build` | Compila o projeto para `dist/` |
+| `npm run start:prod` | Inicia a versão compilada |
+| `npm run test` | Executa testes unitários |
+| `npm run test:watch` | Testes em modo watch |
+| `npm run test:cov` | Testes com relatório de cobertura |
+| `npm run test:e2e` | Executa testes end-to-end |
+| `npm run lint` | Lint com correção automática |
+| `npm run format` | Formata o código com Prettier |
+
+---
+
+## Endpoints
+
+### Veículos
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/vehicles` | Cadastra um novo veículo |
+
+**Body — POST /vehicles**
+
+```json
+{
+  "plate": "ABC1D23",
+  "renavam": "12345678901",
+  "chassi": "9BWZZZ377VT004251",
+  "brand": "Honda",
+  "model": "CB 500F",
+  "year": 2023,
+  "color": "Preto"
+}
+```
+
+> Mais endpoints serão documentados conforme o desenvolvimento avança.
+
+---
+
+## Testes
+
+O projeto utiliza **Jest** para testes unitários e de integração.
+
+```bash
+# Unitários
+npm run test
+
+# End-to-end
+npm run test:e2e
+
+# Cobertura
+npm run test:cov
+```
+
+Os testes unitários cobrem as entidades de domínio e value objects (plate, renavam, chassi, slug), garantindo que as regras de negócio sejam validadas de forma isolada.
